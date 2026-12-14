@@ -135,15 +135,15 @@ sudo dmesg | grep -i apparmor
 ---
 ### 1.5 Labs AppAmor
 
-# Linux Application Security Lab: AppArmor
+### Linux Application Security Lab: AppArmor
 
-## Objetivo
+### Objetivo
 
 Crear una aplicación de prueba en Ubuntu Server y utilizar AppArmor para restringir sus accesos al sistema de archivos.
 
 Vamos a demostrar cómo funciona **MAC (Mandatory Access Control)** y cómo agrega una segunda capa de seguridad a los permisos tradicionales de Linux (**DAC**).
 
-## 1. Comprobar el entorno
+## A. Comprobar el entorno
 
 Verificar que AppArmor esté activo y que tengamos las herramientas necesarias.
 
@@ -157,7 +157,7 @@ which aa-exec
 - `apparmor_parser`: interpreta y carga perfiles.
 - `aa-exec`: ejecuta programas bajo un perfil AppArmor.
 
-## 2. Crear el entorno de prueba
+## B. Crear el entorno de prueba
 
 Crear los directorios y archivos que utilizará nuestra aplicación.
 
@@ -185,7 +185,7 @@ Crear un archivo privado que la aplicación no debería poder leer:
 echo "Informacion privada" | sudo tee /etc/miapp/secret.txt
 ```
 
-## 3. Crear la aplicación de prueba
+## C. Crear la aplicación de prueba
 
 Vamos a utilizar un pequeño script Python que intenta leer los tres archivos.
 
@@ -220,7 +220,7 @@ sudo python3 /opt/miapp/app.py
 
 En esta primera prueba, los tres archivos deberían poder leerse porque todavía no aplicamos el perfil de AppArmor.
 
-## 4. Crear el perfil AppArmor
+## D. Crear el perfil AppArmor
 
 Crear un perfil asociado al intérprete Python que ejecutará nuestra aplicación.
 
@@ -258,7 +258,7 @@ Las reglas principales:
 
 El perfil permite leer la configuración y trabajar con los datos, pero prohíbe leer el archivo privado.
 
-## 5. Cargar el perfil
+## E. Cargar el perfil
 
 ```bash
 sudo apparmor_parser -r /etc/apparmor.d/miapp
@@ -272,7 +272,7 @@ sudo aa-status
 
 El perfil `miapp` debería aparecer cargado.
 
-## 6. Ejecutar la aplicación bajo AppArmor
+## F. Ejecutar la aplicación bajo AppArmor
 
 ```bash
 sudo aa-exec -p miapp -- python3 /opt/miapp/app.py
@@ -288,7 +288,7 @@ DENEGADO: /etc/miapp/secret.txt
 
 La aplicación puede acceder a los recursos permitidos, pero AppArmor bloquea el acceso al archivo privado.
 
-## 7. Consultar los registros
+## G. Consultar los registros
 
 Buscar denegaciones de AppArmor:
 
@@ -304,7 +304,7 @@ sudo dmesg | grep -i apparmor
 
 Los registros permiten identificar qué proceso intentó acceder a un recurso y qué operación fue bloqueada.
 
-## 8. Comprobar la diferencia entre DAC y MAC
+## H. Comprobar la diferencia entre DAC y MAC
 
 La idea es demostrar que ambos mecanismos trabajan juntos.
 
@@ -323,7 +323,7 @@ Acceso permitido o denegado
 
 Aunque DAC permita leer un archivo, AppArmor puede bloquear el acceso mediante su política.
 
-## 9. Resultado final
+## I. Resultado final
 
 Al terminar el laboratorio habremos practicado:
 
@@ -338,6 +338,7 @@ Al terminar el laboratorio habremos practicado:
 
 
 
+---
 ## 2. Límites de recursos: ulimit y cgroups
 
 ### 2.1 El problema
