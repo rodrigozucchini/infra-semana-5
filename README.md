@@ -133,6 +133,210 @@ sudo dmesg | grep -i apparmor
 | Curva de aprendizaje | Alta | Media |
 
 ---
+### 1.5 Labs AppAmor
+
+# Linux Application Security Lab: AppArmor
+
+## Objetivo
+
+Crear una aplicación de prueba en Ubuntu Server y utilizar AppArmor para restringir sus accesos al sistema de archivos.
+
+Vamos a demostrar cómo funciona **MAC (Mandatory Access Control)** y cómo agrega una segunda capa de seguridad a los permisos tradicionales de Linux (**DAC**).
+
+## 1. Comprobar el entorno
+
+Verificar que AppArmor esté activo y que tengamos las herramientas necesarias.
+
+```bash
+sudo aa-status
+which apparmor_parser
+which aa-exec
+```
+
+- `aa-status`: muestra los perfiles cargados y sus modos.
+- `apparmor_parser`: interpreta y carga perfiles.
+- `aa-exec`: ejecuta programas bajo un perfil AppArmor.
+
+## 2. Crear el entorno de prueba
+
+Crear los directorios y archivos que utilizará nuestra aplicación.
+
+```bash
+sudo mkdir -p /opt/miapp
+sudo mkdir -p /etc/miapp
+sudo mkdir -p /var/lib/miapp
+```
+
+Crear un archivo de configuración:
+
+```bash
+echo "APP_ENV=development" | sudo tee /etc/miapp/config.txt
+```
+
+Crear un archivo de datos:
+
+```bash
+echo "Datos de prueba" | sudo tee /var/lib/miapp/data.txt
+```
+
+Crear un archivo privado que la aplicación no debería poder leer:
+
+```bash
+echo "Informacion privada" | sudo tee /etc/miapp/secret.txt
+```
+
+## 3. Crear la aplicación de prueba
+
+Vamos a utilizar un pequeño script Python que intenta leer los tres archivos.
+
+```bash
+sudo nano /opt/miapp/app.py
+```
+
+Contenido:
+
+```python
+from pathlib import Path
+
+files = [
+    "/etc/miapp/config.txt",
+    "/var/lib/miapp/data.txt",
+    "/etc/miapp/secret.txt"
+]
+
+for file in files:
+    try:
+        content = Path(file).read_text()
+        print(f"PERMITIDO: {file}")
+    except PermissionError:
+        print(f"DENEGADO: {file}")
+```
+
+Ejecutar:
+
+```bash
+sudo python3 /opt/miapp/app.py
+```
+
+En esta primera prueba, los tres archivos deberían poder leerse porque todavía no aplicamos el perfil de AppArmor.
+
+## 4. Crear el perfil AppArmor
+
+Crear un perfil asociado al intérprete Python que ejecutará nuestra aplicación.
+
+```bash
+sudo nano /etc/apparmor.d/miapp
+```
+
+Contenido:
+
+```text
+#include <tunables/global>
+
+profile miapp /usr/bin/python3 {
+    #include <abstractions/base>
+
+    /usr/bin/python3 mr,
+    /usr/lib/python3*/** r,
+
+    /etc/miapp/config.txt r,
+    /var/lib/miapp/** rw,
+
+    deny /etc/miapp/secret.txt r,
+}
+```
+
+Las reglas principales:
+
+| Regla | Significado |
+|---|---|
+| `r` | Permite lectura. |
+| `w` | Permite escritura. |
+| `rw` | Permite lectura y escritura. |
+| `mr` | Permite mapear memoria y leer. |
+| `deny` | Deniega explícitamente el acceso. |
+
+El perfil permite leer la configuración y trabajar con los datos, pero prohíbe leer el archivo privado.
+
+## 5. Cargar el perfil
+
+```bash
+sudo apparmor_parser -r /etc/apparmor.d/miapp
+```
+
+Consultar los perfiles:
+
+```bash
+sudo aa-status
+```
+
+El perfil `miapp` debería aparecer cargado.
+
+## 6. Ejecutar la aplicación bajo AppArmor
+
+```bash
+sudo aa-exec -p miapp -- python3 /opt/miapp/app.py
+```
+
+Resultado esperado:
+
+```text
+PERMITIDO: /etc/miapp/config.txt
+PERMITIDO: /var/lib/miapp/data.txt
+DENEGADO: /etc/miapp/secret.txt
+```
+
+La aplicación puede acceder a los recursos permitidos, pero AppArmor bloquea el acceso al archivo privado.
+
+## 7. Consultar los registros
+
+Buscar denegaciones de AppArmor:
+
+```bash
+sudo journalctl -k | grep 'apparmor="DENIED"'
+```
+
+También podemos consultar:
+
+```bash
+sudo dmesg | grep -i apparmor
+```
+
+Los registros permiten identificar qué proceso intentó acceder a un recurso y qué operación fue bloqueada.
+
+## 8. Comprobar la diferencia entre DAC y MAC
+
+La idea es demostrar que ambos mecanismos trabajan juntos.
+
+```text
+Aplicación
+    |
+    v
+Permisos DAC (rwx)
+    |
+    v
+Política MAC (AppArmor)
+    |
+    v
+Acceso permitido o denegado
+```
+
+Aunque DAC permita leer un archivo, AppArmor puede bloquear el acceso mediante su política.
+
+## 9. Resultado final
+
+Al terminar el laboratorio habremos practicado:
+
+- Administración de perfiles AppArmor.
+- Restricciones de acceso por rutas.
+- Modos de aplicación de políticas.
+- Control de acceso MAC.
+- Diferencias entre DAC y MAC.
+- Diagnóstico de denegaciones mediante logs.
+
+**Importante:** este laboratorio utiliza un perfil didáctico. Antes de usarlo en producción habría que completar y validar las dependencias, capacidades y permisos necesarios del proceso.
+
+
 
 ## 2. Límites de recursos: ulimit y cgroups
 
